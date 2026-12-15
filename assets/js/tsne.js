@@ -41,6 +41,8 @@ const state = {
   speed: 1,
   snap: true,
   showBase: false,
+  autoRotate: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  depthFade: true,
   sampleIdx: 3, // 500 per dataset
   classLimit: 10,
   hidden: new Set(),
@@ -201,6 +203,8 @@ function make3D(panel) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setClearColor(PLOT_BG);
   const scene = new THREE.Scene();
+  // Depth cueing: points farther from the camera fade toward the background.
+  const fog = new THREE.Fog(PLOT_BG, 1, 100);
   const { min, max } = meta.dims["3d"];
   const c = min.map((m, i) => (m + max[i]) / 2);
   const scale = (2 * SCENE_HALF) / Math.max(...max.map((m, i) => m - min[i]));
@@ -212,7 +216,7 @@ function make3D(panel) {
   geometry.setAttribute("color", new THREE.BufferAttribute(col, 3));
   const material = new THREE.PointsMaterial({
     size: 0.32, vertexColors: true, sizeAttenuation: true,
-    map: getCircleTexture(), alphaTest: 0.5, transparent: false,
+    map: getCircleTexture(), alphaTest: 0.5, transparent: false, fog: true,
   });
   const points = new THREE.Points(geometry, material);
   points.frustumCulled = false;
@@ -224,6 +228,12 @@ function make3D(panel) {
 
   const controls = new OrbitControls(sharedCamera, canvas);
   controls.enableDamping = false;
+  controls.autoRotateSpeed = 1.5; // about one orbit every 40 s
+  // Hold the spin while the user drags, then resume after a short pause.
+  controls.addEventListener("start", () => { clearTimeout(resumeTimer); interacting = true; });
+  controls.addEventListener("end", () => {
+    resumeTimer = setTimeout(() => { interacting = false; startSpin(); }, 1500);
+  });
   controls.addEventListener("change", () => {
     plots.forEach((p) => p !== panel && p.controls && p.controls.target.copy(controls.target));
     requestDraw();
@@ -261,6 +271,15 @@ function make3D(panel) {
       geometry.attributes.position.needsUpdate = true;
     }
     points.visible = !!panel.ready;
+    // Fit the fog range to the cloud at the current zoom. Most points sit within
+    // about half of SCENE_HALF of the centre, so the fade is concentrated there:
+    // front points keep full colour, the centre fades ~30%, the back ~65%+.
+    scene.fog = state.depthFade ? fog : null;
+    if (state.depthFade) {
+      const d = sharedCamera.position.distanceTo(controls.target);
+      fog.near = Math.max(0.1, d - SCENE_HALF * 0.4);
+      fog.far = d + SCENE_HALF;
+    }
     renderer.render(scene, sharedCamera);
   };
 
@@ -281,6 +300,40 @@ function make3D(panel) {
     renderer.forceContextLoss();
   };
 }
+
+// ---------- 3D auto-rotate ----------
+// One panel's controls drive the shared camera; the others follow through the
+// shared camera and their synced targets. The loop runs only while it is needed.
+let spinning = false, interacting = false, resumeTimer = null, sectionVisible = false, lastSpin = null;
+
+function spinNeeded() {
+  return state.autoRotate && state.dim === "3d" && !interacting && sectionVisible && !document.hidden
+    && plots.some((p) => p.controls);
+}
+
+function spin(now) {
+  if (!spinNeeded()) { spinning = false; return; }
+  const lead = plots.find((p) => p.controls).controls;
+  const dt = lastSpin === null ? 1 / 60 : Math.min((now - lastSpin) / 1000, 0.1);
+  lastSpin = now;
+  lead.autoRotate = true;
+  lead.update(dt); // fires "change", which redraws every panel
+  lead.autoRotate = false;
+  requestAnimationFrame(spin);
+}
+
+function startSpin() {
+  if (spinning || !spinNeeded()) return;
+  spinning = true;
+  lastSpin = null;
+  requestAnimationFrame(spin);
+}
+
+new IntersectionObserver((entries) => {
+  sectionVisible = entries.some((e) => e.isIntersecting);
+  startSpin();
+}).observe(root);
+document.addEventListener("visibilitychange", startSpin);
 
 // ---------- panels ----------
 const resizeObs = new ResizeObserver((entries) => {
@@ -332,13 +385,14 @@ async function buildPanels() {
       })
       .catch((e) => (el.querySelector(".tsne-loading").textContent = `Failed to load (${e.message})`));
   }
-  if (dim === "3d") el3dHint(true);
-  else el3dHint(false);
+  el3dHint(dim === "3d");
+  root.querySelectorAll(".only-3d").forEach((el) => (el.hidden = dim !== "3d"));
+  startSpin();
 }
 
 function el3dHint(on) {
   $("#tsne-hint").textContent = on
-    ? "Drag to rotate, scroll to zoom, right-drag to pan. All panels share one camera."
+    ? "Drag to rotate, scroll to zoom, right-drag to pan. All panels share one camera. Auto-rotate pauses while you drag."
     : "Hover a point to see its dataset and class.";
 }
 
@@ -445,6 +499,12 @@ function wire() {
     buildPanels();
   });
   $("#tsne-base").addEventListener("change", (e) => { state.showBase = e.target.checked; buildPanels(); });
+  const rotate = $("#tsne-rotate");
+  rotate.checked = state.autoRotate;
+  rotate.addEventListener("change", () => { state.autoRotate = rotate.checked; startSpin(); });
+  const fade = $("#tsne-fade");
+  fade.checked = state.depthFade;
+  fade.addEventListener("change", () => { state.depthFade = fade.checked; requestDraw(); });
   $("#tsne-play").addEventListener("click", () => setPlaying(!state.playing));
   $("#tsne-speed").addEventListener("change", (e) => (state.speed = Number(e.target.value)));
   $("#tsne-snap").addEventListener("change", (e) => (state.snap = e.target.checked));
