@@ -42,6 +42,7 @@ const state = {
   snap: true,
   showBase: false,
   autoRotate: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  depthFade: true,
   sampleIdx: 3, // 500 per dataset
   classLimit: 10,
   hidden: new Set(),
@@ -202,6 +203,8 @@ function make3D(panel) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setClearColor(PLOT_BG);
   const scene = new THREE.Scene();
+  // Depth cueing: points farther from the camera fade toward the background.
+  const fog = new THREE.Fog(PLOT_BG, 1, 100);
   const { min, max } = meta.dims["3d"];
   const c = min.map((m, i) => (m + max[i]) / 2);
   const scale = (2 * SCENE_HALF) / Math.max(...max.map((m, i) => m - min[i]));
@@ -213,7 +216,7 @@ function make3D(panel) {
   geometry.setAttribute("color", new THREE.BufferAttribute(col, 3));
   const material = new THREE.PointsMaterial({
     size: 0.32, vertexColors: true, sizeAttenuation: true,
-    map: getCircleTexture(), alphaTest: 0.5, transparent: false,
+    map: getCircleTexture(), alphaTest: 0.5, transparent: false, fog: true,
   });
   const points = new THREE.Points(geometry, material);
   points.frustumCulled = false;
@@ -268,6 +271,15 @@ function make3D(panel) {
       geometry.attributes.position.needsUpdate = true;
     }
     points.visible = !!panel.ready;
+    // Fit the fog range to the cloud at the current zoom. Most points sit within
+    // about half of SCENE_HALF of the centre, so the fade is concentrated there:
+    // front points keep full colour, the centre fades ~30%, the back ~65%+.
+    scene.fog = state.depthFade ? fog : null;
+    if (state.depthFade) {
+      const d = sharedCamera.position.distanceTo(controls.target);
+      fog.near = Math.max(0.1, d - SCENE_HALF * 0.4);
+      fog.far = d + SCENE_HALF;
+    }
     renderer.render(scene, sharedCamera);
   };
 
@@ -374,7 +386,7 @@ async function buildPanels() {
       .catch((e) => (el.querySelector(".tsne-loading").textContent = `Failed to load (${e.message})`));
   }
   el3dHint(dim === "3d");
-  $("#tsne-rotate-wrap").hidden = dim !== "3d";
+  root.querySelectorAll(".only-3d").forEach((el) => (el.hidden = dim !== "3d"));
   startSpin();
 }
 
@@ -490,6 +502,9 @@ function wire() {
   const rotate = $("#tsne-rotate");
   rotate.checked = state.autoRotate;
   rotate.addEventListener("change", () => { state.autoRotate = rotate.checked; startSpin(); });
+  const fade = $("#tsne-fade");
+  fade.checked = state.depthFade;
+  fade.addEventListener("change", () => { state.depthFade = fade.checked; requestDraw(); });
   $("#tsne-play").addEventListener("click", () => setPlaying(!state.playing));
   $("#tsne-speed").addEventListener("change", (e) => (state.speed = Number(e.target.value)));
   $("#tsne-snap").addEventListener("change", (e) => (state.snap = e.target.checked));
