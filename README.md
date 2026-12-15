@@ -9,6 +9,12 @@ It is a static site with no build step:
 - `assets/2026_alan_undergraduate_honors_thesis.pdf`: the report, which is downloadable and viewable on the page
 - `assets/js/viewer.js`: the in-page PDF viewer. It uses PDF.js from a CDN and falls back to the browser's native viewer.
 - `assets/js/results.js`: the result tables, transcribed from the thesis
+- `assets/js/tsne.js`: the interactive 2D/3D t-SNE transition viewer. 3D loads three.js from a CDN only when selected, and `?view=3d` opens the page in 3D.
+- `assets/data/tsne/`: packed t-SNE data, generated from the thesis plot CSVs by:
+
+  ```sh
+  python tools/build_tsne_data.py <path-to>/mtil/plots
+  ```
 
 ## Preview locally
 

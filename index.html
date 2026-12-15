@@ -12,6 +12,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.182.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.182.0/examples/jsm/"
+      }
+    }
+  </script>
 </head>
 <body>
   <header class="topbar">
@@ -22,6 +30,7 @@
         <li><a href="#findings">Findings</a></li>
         <li><a href="#methods">Methods</a></li>
         <li><a href="#results">Results</a></li>
+        <li><a href="#embeddings">Embeddings</a></li>
         <li><a href="#report">Report</a></li>
         <li><a href="#cite">Cite</a></li>
       </ul>
@@ -196,8 +205,68 @@
       </div>
     </section>
 
+    <!-- Embedding transitions -->
+    <section id="embeddings" class="section">
+      <div class="container">
+        <h2>How the embedding space shifts</h2>
+        <p class="lead">t-SNE projections of CLIP image embeddings for 31,534 samples from 10 datasets (10 classes each),
+          computed after every training step. Drag the timeline or press play to watch each sample move from step to
+          step, and compare methods side by side.</p>
+
+        <div class="tsne" id="tsne">
+          <div class="tsne-bar">
+            <div class="segmented" role="group" aria-label="Projection">
+              <button type="button" data-dim="2d" aria-pressed="true">2D</button>
+              <button type="button" data-dim="3d" aria-pressed="false">3D</button>
+            </div>
+            <div class="chips" id="tsne-methods" role="group" aria-label="Methods"></div>
+            <label class="check"><input type="checkbox" id="tsne-base"> Show base</label>
+          </div>
+
+          <div class="tsne-grid" id="tsne-grid">
+            <p class="tsne-empty">Loading embeddings…</p>
+          </div>
+
+          <div class="tsne-timeline">
+            <div class="tsne-timeline-top">
+              <button type="button" class="btn btn-sm" id="tsne-play" aria-pressed="false">▶ Play</button>
+              <span class="tsne-step-label" id="tsne-step-label" aria-live="polite"></span>
+              <span class="tsne-opts">
+                <label>Speed
+                  <select id="tsne-speed">
+                    <option value="0.25">0.25×</option>
+                    <option value="0.5">0.5×</option>
+                    <option value="1" selected>1×</option>
+                    <option value="2">2×</option>
+                  </select>
+                </label>
+                <label class="check"><input type="checkbox" id="tsne-snap" checked> Snap to steps</label>
+              </span>
+            </div>
+            <input type="range" id="tsne-slider" min="0" max="400" value="0" aria-label="Training step">
+            <div class="tsne-steps" id="tsne-steps"></div>
+          </div>
+
+          <div class="tsne-filters">
+            <label>Samples <input type="range" id="tsne-samples" min="0" step="1"> <span id="tsne-samples-val"></span></label>
+            <label>Classes <input type="range" id="tsne-classes" min="1" max="10" value="10"> <span id="tsne-classes-val">10 / dataset</span></label>
+            <span class="tsne-count" id="tsne-count"></span>
+          </div>
+
+          <div class="tsne-legend-wrap">
+            <div class="tsne-legend" id="tsne-legend" role="group" aria-label="Datasets (click to toggle)"></div>
+            <div class="tsne-legend-actions">
+              <button type="button" class="text-link" id="tsne-legend-trained">Trained only</button>
+              <button type="button" class="text-link" id="tsne-legend-all">Show all</button>
+            </div>
+          </div>
+          <p class="note" id="tsne-hint"></p>
+        </div>
+      </div>
+    </section>
+
     <!-- Report viewer -->
-    <section id="report" class="section">
+    <section id="report" class="section alt">
       <div class="container">
         <div class="report-head">
           <div>
@@ -232,7 +301,7 @@
     </section>
 
     <!-- Cite -->
-    <section id="cite" class="section alt">
+    <section id="cite" class="section">
       <div class="container narrow">
         <h2>Cite this work</h2>
         <div class="bibtex">
@@ -270,5 +339,6 @@
 
   <script src="assets/js/results.js"></script>
   <script type="module" src="assets/js/viewer.js"></script>
+  <script type="module" src="assets/js/tsne.js"></script>
 </body>
 </html>
