@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Assessing Generalization &amp; Catastrophic Forgetting in Multi-domain Continual Learning</title>
+  <meta name="description" content="Undergraduate honors thesis (Ontario Tech University, 2026) evaluating OGD, SFAO, LoRA and ShareLoRA on top of ZSCL for multi-domain continual learning with CLIP.">
+  <meta property="og:title" content="Assessing Generalization & Catastrophic Forgetting in Multi-domain Continual Learning">
+  <meta property="og:description" content="Evaluating OGD, SFAO, LoRA and ShareLoRA for continual learning of CLIP across distinct domains.">
+  <meta property="og:type" content="article">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <nav class="nav container" aria-label="Sections">
+      <a class="brand" href="#top">Multi-domain CL</a>
+      <ul class="nav-links">
+        <li><a href="#overview">Overview</a></li>
+        <li><a href="#findings">Findings</a></li>
+        <li><a href="#methods">Methods</a></li>
+        <li><a href="#results">Results</a></li>
+        <li><a href="#report">Report</a></li>
+        <li><a href="#cite">Cite</a></li>
+      </ul>
+      <a class="btn btn-sm" href="assets/2026_alan_undergraduate_honors_thesis.pdf" download>Download PDF</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container">
+        <p class="eyebrow">Undergraduate Honors Thesis · Ontario Tech University · VCLab · April 2026</p>
+        <h1>Assessing Generalization &amp; Catastrophic Forgetting in Multi-domain Continual Learning</h1>
+        <p class="authors">
+          <span>Alan Zheng</span><span>Faisal Qureshi</span><span>Kourosh Davoudi</span>
+        </p>
+        <p class="affil">Faculty of Science, Computer Science — Ontario Tech University</p>
+        <div class="hero-actions">
+          <a class="btn" href="#report">Read the report</a>
+          <a class="btn btn-ghost" href="assets/2026_alan_undergraduate_honors_thesis.pdf" download>
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 3a1 1 0 0 1 1 1v9.59l3.3-3.3a1 1 0 1 1 1.4 1.42l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.42l3.3 3.3V4a1 1 0 0 1 1-1zM5 19a1 1 0 0 1 1-1h12a1 1 0 1 1 0 2H6a1 1 0 0 1-1-1z"/></svg>
+            Download PDF
+          </a>
+          <a class="btn btn-ghost" href="#cite">Cite</a>
+        </div>
+        <ul class="tags" aria-label="Topics">
+          <li>Continual Learning</li><li>CLIP ViT-B/16</li><li>Zero-shot</li><li>Task-free</li><li>OGD</li><li>SFAO</li><li>LoRA</li><li>ShareLoRA</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Overview / Abstract -->
+    <section id="overview" class="section">
+      <div class="container narrow">
+        <h2>Abstract</h2>
+        <p class="abstract">
+          As neural networks grow, training a single general-purpose model becomes a more financially viable and
+          simpler alternative to training multiple specialized models for individual tasks. However, a key challenge
+          remains: how can we learn across multiple domains of tasks while preventing catastrophic forgetting? Most
+          continual learning methods constrain tasks to within a specific domain, but their effectiveness across
+          multiple distinct domains remains unclear. In this work, we evaluate several approaches including Orthogonal
+          Gradient Descent (OGD), Selective Forgetting-Aware Optimization (SFAO), LoRA, and ShareLoRA across multiple
+          domains. Our results show that while SFAO improves on OGD in certain settings, OGD demonstrates a stronger
+          ability to prevent forgetting, especially across multiple domains in different contexts. Additionally,
+          although LoRA and ShareLoRA are not explicitly designed to prevent catastrophic forgetting, they present a
+          strong ability to prevent catastrophic forgetting while also generalizing learning across seen and unseen
+          tasks. These findings highlight the critical importance of how we define continual learning tasks — within a
+          single domain or across varying domains — and demonstrate that methods may perform differently depending on
+          this distinction.
+        </p>
+
+        <div class="setup-grid">
+          <div class="setup-item"><span class="k">Model</span><span class="v">CLIP ViT-B/16 (vision + text encoders trained)</span></div>
+          <div class="setup-item"><span class="k">Task sequence</span><span class="v">DTD → MNIST → EuroSAT → Flowers</span></div>
+          <div class="setup-item"><span class="k">Training</span><span class="v">5,000 iterations per task · AdamW · cosine decay</span></div>
+          <div class="setup-item"><span class="k">Evaluated on</span><span class="v">11 datasets incl. Aircraft, Caltech101, CIFAR100, Food, OxfordPet, StanfordCars, ImageNet</span></div>
+          <div class="setup-item"><span class="k">Setting</span><span class="v">Multi-domain, task-free (no task IDs at inference)</span></div>
+          <div class="setup-item"><span class="k">Baseline</span><span class="v">ZSCL: distillation from frozen CLIP + weight ensembling</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Key findings -->
+    <section id="findings" class="section alt">
+      <div class="container">
+        <h2>Key findings</h2>
+        <div class="cards findings">
+          <article class="card">
+            <p class="stat">−0.53</p>
+            <h3>OGD forgets the least</h3>
+            <p>ZSCL + OGD has the best average backward transfer. Projecting updates away from stored gradient
+              directions keeps earlier tasks intact even when the domains are unrelated.</p>
+          </article>
+          <article class="card">
+            <p class="stat">76.61%</p>
+            <h3>LoRA generalizes best overall</h3>
+            <p>ZSCL + LoRA reaches the highest final average accuracy across all 11 datasets, seen and unseen, while
+              updating only 2.56% of CLIP's weights.</p>
+          </article>
+          <article class="card">
+            <p class="stat">94.26%</p>
+            <h3>SFAO fits each new task tightly…</h3>
+            <p>SFAO has the best accuracy on each task right after training on it, because it fully accepts
+              gradients that align with earlier ones.</p>
+          </article>
+          <article class="card warn">
+            <p class="stat">−14.42</p>
+            <h3>…but hurts other domains</h3>
+            <p>SFAO's forward transfer collapses (−49.19 on Flowers). Gating gradients by cosine similarity assumes
+              that tasks share one direction, and that does not hold across distinct domains.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Methods -->
+    <section id="methods" class="section">
+      <div class="container">
+        <h2>Methods</h2>
+        <p class="lead">Every method runs on top of <strong>ZSCL</strong>, which keeps the frozen pretrained CLIP as
+          a teacher and distills on general reference data (ImageNet for vision, Conceptual Captions for text) so that
+          the model stays anchored to a general subspace.</p>
+        <div class="cards methods">
+          <article class="card">
+            <h3>Distillation</h3>
+            <p>The student matches the teacher's temperature-scaled logits. The teacher is always the original
+              CLIP <span class="math">f̂<sub>0</sub></span>, never the previous task's model, which limits drift
+              toward any single task.</p>
+            <code class="formula">CE(y, ȳ) = −σ(y/τ) · log σ(ȳ/τ)</code>
+          </article>
+          <article class="card">
+            <h3>Weight Ensembling</h3>
+            <p>Every <em>I</em> iterations, the weights are blended uniformly with the running average, so earlier
+              knowledge carries more weight as training goes on.</p>
+            <code class="formula">θ̂<sub>t</sub> = θ<sub>t</sub>/(t+1) + t·θ̂<sub>t−1</sub>/(t+1)</code>
+          </article>
+          <article class="card">
+            <h3>Orthogonal Gradient Descent</h3>
+            <p>Every 500 iterations a gradient is saved (10 per task). After each task the stack is decomposed with
+              SVD and the top 97% of singular-value energy is kept as a compact basis. Later updates are projected
+              orthogonally to it.</p>
+            <code class="formula">∇L<sub>k</sub> = UΣV, keep Σ<sub>i≤k</sub> σ<sub>i</sub>² = α · Σ σ<sub>i</sub>²</code>
+          </article>
+          <article class="card">
+            <h3>SFAO</h3>
+            <p>Selective Forgetting-Aware Optimization gates each update by its cosine similarity to past gradients.
+              It accepts aligned gradients, projects partially aligned ones and rejects conflicting ones
+              (λ<sub>accept</sub> = 0.9).</p>
+          </article>
+          <article class="card">
+            <h3>LoRA</h3>
+            <p>Low-rank adapters are added beside frozen weights with rank r = 8 and α = 16. The updates are scaled
+              by α/r.</p>
+            <code class="formula">h = (W + BA)x,  B ∈ ℝ<sup>m×r</sup>, A ∈ ℝ<sup>r×n</sup></code>
+          </article>
+          <article class="card">
+            <h3>ShareLoRA</h3>
+            <p>One A/B pair is shared across all layers of matching shape. Query, key, value and output projections
+              each get their own shared pair. This cuts trainable parameters to 0.81%.</p>
+          </article>
+        </div>
+
+        <div class="metrics">
+          <div class="metric">
+            <h3>Backward transfer (BWT)</h3>
+            <p>How much accuracy a trained task loses by the end of the sequence. Closer to 0 means less forgetting.</p>
+            <code class="formula">BWT = 1/(T−1) · Σ (a<sub>T,i</sub> − a<sub>i,i</sub>)</code>
+          </div>
+          <div class="metric">
+            <h3>Forward transfer (FWT)</h3>
+            <p>The change on a task before it is trained, which measures zero-shot transfer across domains. Higher is better.</p>
+            <code class="formula">FWT = 1/(T−1) · Σ (a<sub>i,i</sub> − a<sub>i−1,i</sub>)</code>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Results -->
+    <section id="results" class="section alt">
+      <div class="container">
+        <h2>Results</h2>
+        <p class="lead">Sequence: DTD → MNIST → EuroSAT → Flowers. The best value in each column is
+          <mark class="best-key">highlighted</mark>. Pick a table below.</p>
+
+        <div class="tabs" role="tablist" aria-label="Result tables" id="result-tabs"></div>
+        <div class="table-panel" id="result-panel" role="tabpanel" aria-live="polite"></div>
+
+        <h3 class="sub">Trainable parameters</h3>
+        <div class="params" id="params"></div>
+        <p class="note">LoRA and ShareLoRA reduce the VRAM and RAM needed for gradient computation. In these
+          experiments they did not noticeably shorten training time or shrink saved model size.</p>
+      </div>
+    </section>
+
+    <!-- Report viewer -->
+    <section id="report" class="section">
+      <div class="container">
+        <div class="report-head">
+          <div>
+            <h2>Read the full report</h2>
+            <p class="lead">Read the thesis here in the browser, or download the PDF.</p>
+          </div>
+          <div class="report-actions">
+            <a class="btn btn-ghost" href="assets/2026_alan_undergraduate_honors_thesis.pdf" target="_blank" rel="noopener">Open in new tab</a>
+            <a class="btn" href="assets/2026_alan_undergraduate_honors_thesis.pdf" download>Download PDF</a>
+          </div>
+        </div>
+
+        <div class="viewer" id="viewer">
+          <div class="viewer-toolbar">
+            <div class="group">
+              <button type="button" id="prev-page" aria-label="Previous page">‹</button>
+              <span class="page-indicator"><input id="page-input" type="number" min="1" value="1" aria-label="Page number"> / <span id="page-count">–</span></span>
+              <button type="button" id="next-page" aria-label="Next page">›</button>
+            </div>
+            <div class="group">
+              <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+              <span id="zoom-level" class="zoom-level">Fit</span>
+              <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+              <button type="button" id="zoom-fit" class="text-btn">Fit width</button>
+            </div>
+          </div>
+          <div class="viewer-pages" id="viewer-pages" tabindex="0" aria-label="Thesis PDF pages">
+            <p class="viewer-loading" id="viewer-loading">Loading report…</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Cite -->
+    <section id="cite" class="section alt">
+      <div class="container narrow">
+        <h2>Cite this work</h2>
+        <div class="bibtex">
+          <button type="button" class="copy-btn" id="copy-bibtex">Copy</button>
+<pre id="bibtex-text">@thesis{zheng2026multidomain,
+  title  = {Assessing Generalization and Catastrophic Forgetting
+            in Multi-domain Continual Learning},
+  author = {Zheng, Alan and Qureshi, Faisal and Davoudi, Kourosh},
+  school = {Ontario Tech University},
+  type   = {Undergraduate Honors Thesis},
+  year   = {2026},
+  month  = {April}
+}</pre>
+        </div>
+
+        <h3 class="sub">Selected references</h3>
+        <ol class="refs">
+          <li>Zheng et al. <em>Preventing Zero-Shot Transfer Degradation in Continual Learning of Vision-Language Models.</em> <a href="https://arxiv.org/abs/2303.06628">arXiv:2303.06628</a>, 2023.</li>
+          <li>Farajtabar et al. <em>Orthogonal Gradient Descent for Continual Learning.</em> <a href="https://arxiv.org/abs/1910.07104">arXiv:1910.07104</a>, 2019.</li>
+          <li>Singh et al. <em>Mitigating Forgetting in Continual Learning with Selective Gradient Projection.</em> <a href="https://arxiv.org/abs/2603.26671">arXiv:2603.26671</a>, 2026.</li>
+          <li>Song et al. <em>ShareLoRA: Parameter Efficient and Robust Large Language Model Fine-tuning via Shared Low-Rank Adaptation.</em> <a href="https://arxiv.org/abs/2406.10785">arXiv:2406.10785</a>, 2025.</li>
+          <li>Radford et al. <em>Learning Transferable Visual Models From Natural Language Supervision.</em> <a href="https://arxiv.org/abs/2103.00020">arXiv:2103.00020</a>, 2021.</li>
+        </ol>
+        <p class="note">The full reference list is in the report.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>© 2026 Alan Zheng · Ontario Tech University, Faculty of Science · VCLab</p>
+      <a href="#top">Back to top ↑</a>
+    </div>
+  </footer>
+
+  <script src="assets/js/results.js"></script>
+  <script type="module" src="assets/js/viewer.js"></script>
+</body>
+</html>
